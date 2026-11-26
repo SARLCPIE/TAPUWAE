@@ -149,7 +149,7 @@ function recalc(){
     document.getElementById('line-'+p.id).textContent = '$' + lineTotal.toFixed(2);
     if (qty > 0) lines.push({ name, qty, unitPrice, lineTotal });
   });
-  const gstRate = num(document.getElementById('gstRate').value);
+  const gstRate = 15;
   const gstAmt = subtotal * (gstRate / 100);
   const total = subtotal + gstAmt;
   document.getElementById('subtotal').textContent = '$' + subtotal.toFixed(2);
@@ -160,7 +160,6 @@ function recalc(){
 
 document.getElementById('rows').addEventListener('input', recalc);
 document.getElementById('rows').addEventListener('change', recalc);
-document.getElementById('gstRate').addEventListener('input', recalc);
 
 document.getElementById('sendBtn').addEventListener('click', () => {
   const data = recalc();
