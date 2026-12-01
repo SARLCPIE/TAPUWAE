@@ -58,6 +58,7 @@
   .totals .row{display:flex;justify-content:space-between;font-size:14px;padding:4px 2px;}
   .totals .row.grand{font-size:18px;font-weight:700;color:var(--teal);border-top:1px solid var(--line);
      margin-top:8px;padding-top:10px;}
+  .wholesale-status{font-size:13px;color:var(--teal);text-align:center;margin:14px 0 0;font-weight:600;}
   .submit{margin-top:26px;width:100%;padding:15px;border:none;border-radius:9px;
      background:var(--ochre);color:#fff;font-size:15px;font-weight:650;cursor:pointer;
      letter-spacing:.01em;}
@@ -70,7 +71,7 @@
 
   <img class="logo-slot" id="logoSlot" src="images/logo.png" alt="Logo">
   <h1>Ordering Page</h1>
-  <p class="sub">Stickers &middot; wholesale from 100 units</p>
+  <p class="sub">Stickers &middot; wholesale from 150 units (mix &amp; match)</p>
 
   <div class="field">
     <label for="clientName">Client name</label>
@@ -89,28 +90,31 @@
 </div>
 
   <div class="totals">
+    <div class="row"><span>Total units</span><span id="totalUnits">0</span></div>
     <div class="row"><span>Subtotal (excl. GST)</span><span id="subtotal">$0.00</span></div>
     <div class="row"><span>GST</span><span id="gstAmt">$0.00</span></div>
     <div class="row grand"><span>Total (incl. GST)</span><span id="grandTotal">$0.00</span></div>
   </div>
+  <p class="wholesale-status" id="wholesaleStatus"></p>
 
   <button class="submit" id="sendBtn">Send order to tapuwaenz@gmail.com</button>
-  <p class="foot-note">Wholesale price $2.75/unit applies per sticker design once its quantity reaches 100. Standard price $3.00/unit excl. GST below that.</p>
+  <p class="foot-note">Wholesale price $3.25/unit applies to all stickers once your total order reaches 150 units, mixing any designs. Standard price $3.75/unit excl. GST below that.</p>
 </div>
 
 <script>
 // ===================================================================
 // EDIT HERE to rename products or change images/prices — one line each.
 // "id" and "image" should stay in sync (image = matching PNG filename).
+// Wholesale threshold is on the TOTAL quantity across all designs (mix & match).
 // ===================================================================
+const WHOLESALE_AT = 150;
 const PRODUCTS = [
-  { id: 'Wild Kiwi', name: 'Wild Kiwi', image: 'Wild-kiwi.png', price: 3.00, wholesalePrice: 2.75, wholesaleAt: 100 },
-  { id: 'Wild Kakapo', name: 'Wild Kakapo', image: 'Wild-kakapo.png', price: 3.00, wholesalePrice: 2.75, wholesaleAt: 100 },
-  { id: 'Wild Kea', name: 'Wild Kaea', image: 'Wild-kea.png', price: 3.00, wholesalePrice: 2.75, wholesaleAt: 100 },
-  { id: 'Kiwi', name: 'Kiwi', image: 'Kiwi.png', price: 3.00, wholesalePrice: 2.75, wholesaleAt: 100 },
-  { id: 'Kakapo', name: 'Kakapo', image: 'Kakapo.png', price: 3.00, wholesalePrice: 2.75, wholesaleAt: 100 },
-  { id: 'Kea', name: 'Kea', image: 'Kea.png', price: 3.00, wholesalePrice: 2.75, wholesaleAt: 100 },
-  
+  { id: 'Wild Kiwi', name: 'Wild Kiwi', image: 'Wild-kiwi.png', price: 3.75, wholesalePrice: 3.25 },
+  { id: 'Wild Kakapo', name: 'Wild Kakapo', image: 'Wild-kakapo.png', price: 3.75, wholesalePrice: 3.25 },
+  { id: 'Wild Kea', name: 'Wild Kea', image: 'Wild-kea.png', price: 3.75, wholesalePrice: 3.25 },
+  { id: 'Kiwi', name: 'Kiwi', image: 'Kiwi.png', price: 3.75, wholesalePrice: 3.25 },
+  { id: 'Kakapo', name: 'Kakapo', image: 'Kakapo.png', price: 3.75, wholesalePrice: 3.25 },
+  { id: 'Kea', name: 'Kea', image: 'Kea.png', price: 3.75, wholesalePrice: 3.25 },
 ];
 // ===================================================================
 
@@ -123,11 +127,11 @@ PRODUCTS.forEach(p => {
         <img class="thumb" src="images/${p.image}" alt="${p.name}">
         <div style="flex:1;min-width:0;">
           <div class="prod-name">${p.name}</div>
-          <div class="price-note">100+ units: $${p.wholesalePrice.toFixed(2)}</div>
+          <div class="price-note">${WHOLESALE_AT}+ units in total: $${p.wholesalePrice.toFixed(2)}</div>
         </div>
       </div>
     </td>
-    <td class="num">$${p.price.toFixed(2)}</td>
+    <td class="num" id="unit-${p.id}">$${p.price.toFixed(2)}</td>
     <td class="num"><input type="text" inputmode="numeric" class="qty" data-id="${p.id}" value="0"></td>
     <td class="num" id="line-${p.id}">$0.00</td>
   `;
@@ -137,25 +141,38 @@ PRODUCTS.forEach(p => {
 function num(v){ const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) || n < 0 ? 0 : n; }
 
 function recalc(){
+  // First pass: total quantity across all designs (mix & match)
+  let totalQty = 0;
+  PRODUCTS.forEach(p => {
+    const input = document.querySelector(`.qty[data-id="${p.id}"]`);
+    totalQty += Math.round(num(input.value));
+  });
+  const isWholesale = totalQty >= WHOLESALE_AT;
+
   let subtotal = 0;
   const lines = [];
   PRODUCTS.forEach(p => {
     const input = document.querySelector(`.qty[data-id="${p.id}"]`);
     const name = p.name;
     const qty = Math.round(num(input.value));
-    const unitPrice = qty >= p.wholesaleAt ? p.wholesalePrice : p.price;
+    const unitPrice = isWholesale ? p.wholesalePrice : p.price;
     const lineTotal = qty * unitPrice;
     subtotal += lineTotal;
+    document.getElementById('unit-'+p.id).textContent = '$' + unitPrice.toFixed(2);
     document.getElementById('line-'+p.id).textContent = '$' + lineTotal.toFixed(2);
     if (qty > 0) lines.push({ name, qty, unitPrice, lineTotal });
   });
   const gstRate = 15;
   const gstAmt = subtotal * (gstRate / 100);
   const total = subtotal + gstAmt;
+  document.getElementById('totalUnits').textContent = totalQty;
   document.getElementById('subtotal').textContent = '$' + subtotal.toFixed(2);
   document.getElementById('gstAmt').textContent = '$' + gstAmt.toFixed(2);
   document.getElementById('grandTotal').textContent = '$' + total.toFixed(2);
-  return { lines, subtotal, gstRate, gstAmt, total };
+  document.getElementById('wholesaleStatus').textContent = isWholesale
+    ? 'Wholesale price applied'
+    : (totalQty > 0 ? `Add ${WHOLESALE_AT - totalQty} more sticker${WHOLESALE_AT - totalQty === 1 ? '' : 's'} (any design) to get the wholesale price` : '');
+  return { lines, totalQty, isWholesale, subtotal, gstRate, gstAmt, total };
 }
 
 document.getElementById('rows').addEventListener('input', recalc);
@@ -172,6 +189,7 @@ document.getElementById('sendBtn').addEventListener('click', () => {
   data.lines.forEach(l => {
     body += `- ${l.name}: ${l.qty} x $${l.unitPrice.toFixed(2)} = $${l.lineTotal.toFixed(2)}\n`;
   });
+  body += `\nTotal units: ${data.totalQty}${data.isWholesale ? ' (wholesale price applied)' : ''}`;
   body += `\nSubtotal (excl. GST): $${data.subtotal.toFixed(2)}`;
   body += `\nGST (${data.gstRate}%): $${data.gstAmt.toFixed(2)}`;
   body += `\nTotal (incl. GST): $${data.total.toFixed(2)}`;
